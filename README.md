@@ -1,40 +1,36 @@
-# THE POND REMEMBERS
+# PIP & THE OLD ONE: a lantern-lit watercolor fishing duel — sink past fish that remember your lure, dodge on the way down, snag on the way up, 10 casts, 7 species, one scarred rival
 
 [![make.fun](https://make.fun/badge/best-fishing-game-20261213-1200.svg)](https://make.fun/bounty/best-fishing-game-20261213-1200)
 [![rank](https://make.fun/badge/best-fishing-game-20261213-1200/walterhayes1918-lab/best-fishing-game-20261213-1200/rank.svg)](https://make.fun/bounty/best-fishing-game-20261213-1200)
 [![reward](https://make.fun/badge/best-fishing-game-20261213-1200/walterhayes1918-lab/best-fishing-game-20261213-1200/reward.svg)](https://make.fun/bounty/best-fishing-game-20261213-1200)
 
-**Every cast teaches the fish where to fear you. Repeat your best spot and it dies.**
+Above the water: Pip, a small kid in an oversized yellow raincoat, a blue
+scarf, and one warm lantern. Below it: the deeper you sink, the darker,
+bigger, and more personal the fish get — down to **THE OLD ONE**, a scarred
+giant pike with somebody else's hook still in his lip.
 
-Most fishing games let you farm one magic hole forever. Here the pond keeps
-a memory map: each cast writes a hotspot (amber dashed ring, *"THEY
-REMEMBER"*), fish steer away from remembered water, inspect lures there and
-refuse them, and bite far less. Your counterplay is the whole game:
+**The fish remember your lure.** Catch, spook, or lose a species on the ember
+lure and that species learns the colour: next cast they turn away from it,
+side-eye you, and blow mocking bubbles. Your counterplay is the game:
 
-- **Rotate fresh water** — the aim reticle reads the memory under it
-  (*fresh / familiar / REMEMBERED*) before you commit a cast.
-- **Land softly** — charge power into the green sweet spot (it moves with
-  distance) for a splash the pond barely remembers; overpower it and the
-  crash writes a deep memory and spooks everything nearby.
-- **Throw pebble lies** (F, 3 per game) — a decoy hotspot teaches the fish
-  a false habit and herds them out of water you want to protect… or into
-  water you are about to fish.
-- **Mind the ecology** — catch a pike and prey boom into the shallows;
-  thin the prey and the pike grow bold and hunt wider. Keep the pond
-  balanced and calm, and something golden rises: the Golden Koi only
-  appears in a balanced pond.
+- **Rotate lure colours** (1 ember / 2 honey / 3 lagoon) before they learn
+  them all — there are only three, and the Old One memorises every one.
+- **Dodge on the way down.** Bump a fish while sinking and it flees *and*
+  learns your colour for free. Greed for depth is a stealth test.
+- **Snag on the way up.** Reel through fish to chain up to three on one line;
+  hold to reel fast, ease off when the tension arc runs hot or the line snaps
+  and the escapee remembers you twice as hard.
+- **Bait the rival.** The Old One steals your first bait and memorises it.
+  Come back with a fresh colour, deep, and hold your nerve.
 
 ## How to play
 
-- **Goal:** 12 casts. Fill the 5-species field journal (Sunfish in the
-  shallows, Perch mid-water, Trout in the cold deep, Pike the predator,
-  Golden Koi) and score for an S/A/B/C dusk rating.
+- **Goal:** 10 casts at dusk. Fill Pip's log (Sunfish, Perch, Golden Koi,
+  Trout, Old Catfish, Pike, THE OLD ONE) and score for an S/A/B/C/D rating.
 - **Aim** with the mouse, **hold** to charge, **release** to cast.
-- When the red **!** pops, click or press SPACE instantly to hook.
-- **Fight:** hold to reel, release when tension runs hot — keep the needle
-  in the green through the surges; red snaps the line, slack shakes it free.
-  A lost fish remembers that spot twice as hard.
-- **F** pebble decoy · **R** restart · **M** mute.
+- **Sink:** steer with mouse or A/D. **Click / SPACE** to start reeling up.
+- **Rise:** steer into fish to snag them; hold to reel fast, release to cool
+  the line. **1/2/3** lure colour · **R** restart · **M** mute.
 
 ## Run locally
 
@@ -46,39 +42,23 @@ python3 -m http.server 8000
 ```
 
 `?seed=N` for a reproducible pond. Frozen screenshot states:
-`?seed=7&shot=title|cast|fight|win`.
+`?seed=7&shot=title|sink|rise|reveal|log`.
 
 ## Screenshots
 
 | | |
 |---|---|
-| ![Title](screenshots/01-title.jpg) | ![Side-view pond: aiming at fresh water beside a THEY REMEMBER ring](screenshots/02-cast.jpg) |
-| ![Pike surging on the line, tension needle in the green](screenshots/03-fight.jpg) | ![Dusk rating, full journal](screenshots/04-win.jpg) |
+| ![Title: Pip on the dock, the Old One below](screenshots/01-title.jpg) | ![Sinking past perch that remember the ember lure](screenshots/02-cast.jpg) |
+| ![Reeling up with a pike and trout on the line](screenshots/03-fight.jpg) | ![Pip's log: what the dusk was worth](screenshots/04-win.jpg) |
 
 ## Does the mechanism actually matter? (ablation)
 
-`node ablation.mjs` — same bot, same pond, 600 sessions × 12 casts, only
-the memory rule toggles:
+`node ablation.mjs` — same bot, same pond, 4000 dusks × 10 casts, only the
+memory rule and the bot's colour habit change:
 
-- Memory **off**, bot repeats its best spot: **9.94/12 caught, score 984**.
-- Memory **on**, same bot: **1.16/12 caught, score 115** — the spot dies.
-- Memory **on**, bot rotates to fresh water: **5.44/12, score 486**
-  (+324% over repeating, +32% over random casting).
+- memory ON, bot repeats one lure colour → mean score **1584**
+- memory ON, bot rotates lure colours → **2758**
+- memory OFF, same lazy bot → **3763**
 
-Removing the deciding rule restores the degenerate strategy; keeping it
-changes both outcomes and what good play even is. That is the game.
-
-A blind self-play bot (freshest-water aim, soft casts, perfect hook/reel)
-finishes seeds 3/11/42 with journals 5/5, 4/5, 4/5 — winnable, and the
-journal, not raw score, is the hard part.
-
-## Tech
-
-- `game/index.html` — the whole game: seeded fish ecology (depth homes,
-  predator-prey steering, memory avoidance), Gaussian memory map, canvas
-  art (side-view dawn pond cross-section: big foreground angler, depth
-  zones, five large marked species, memory rings with watching eyes),
-  synthesised WebAudio. No network, no assets, no audio files.
-- `main.ts` — make.fun entry: copies `game/` + `screenshots/` to the output
-  directory and builds `dossier.json` via `vendor/makefun-game.ts`.
-- `ablation.mjs` — headless mechanism ablation above.
+Repeating yourself collapses only because the fish learn. The rule, not the
+bot, decides the dusk.

@@ -1,46 +1,50 @@
-// ablation.mjs — does the pond's memory actually decide outcomes?
-// Same bot, same pond, same seeds; only the deciding rule toggles.
-// Model mirrors the game: a cast writes heat 1.0 at its spot (0.55 soft,
-// 1.5 harsh), heat spreads as a Gaussian (sigma 95px), fish bite with
-// probability scaled by exp(-heat) and flee remembered water, so local
-// density near a hot spot also drops. 12 casts per session, like the game.
-let seed = 1;
-function rnd() { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }
+// Ablation: does "fish remember your lure colour" actually decide outcomes?
+// Same bot, same pond, 4000 dusks x 10 casts. The bot sinks to a target depth
+// band and snags what it meets. Only difference between arms: whether a
+// species that has been caught/spooked by a lure colour avoids that colour.
+//   node ablation.mjs
+let seed = 1234567;
+const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 
-// 12 castable spots on two rings of the pond (pond centre 688,392).
-const SPOTS = [];
-for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; SPOTS.push({ x: 688 + Math.cos(a) * 300, y: 392 + Math.sin(a) * 170, rich: 0.75 + (i % 3) * 0.14 }); }
-for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + 0.4; SPOTS.push({ x: 688 + Math.cos(a) * 150, y: 392 + Math.sin(a) * 85, rich: 1.05 }); }
-const heatAt = (mem, x, y) => mem.reduce((h, m) => { const dx = x - m.x, dy = y - m.y; return h + m.heat * Math.exp(-(dx * dx + dy * dy) / (2 * 95 * 95)); }, 0);
+const SPECIES = [
+  { id: "sun", score: 40, depth: 0.15 }, { id: "per", score: 70, depth: 0.35 },
+  { id: "tro", score: 120, depth: 0.57 }, { id: "cat", score: 200, depth: 0.77 },
+  { id: "pik", score: 240, depth: 0.7 }, { id: "old", score: 900, depth: 0.9 },
+];
 
-function session(strategy, memoryOn) {
-  const mem = []; let caught = 0, score = 0;
-  for (let cast = 0; cast < 12; cast++) {
-    let spot;
-    if (strategy === 'repeat') spot = SPOTS.reduce((a, b) => b.rich > a.rich ? b : a);
-    else if (strategy === 'rotate') spot = SPOTS.reduce((a, b) =>
-      (b.rich * Math.exp(-heatAt(mem, b.x, b.y))) > (a.rich * Math.exp(-heatAt(mem, a.x, a.y))) ? b : a);
-    else spot = SPOTS[Math.floor(rnd() * SPOTS.length)];
-    const heat = memoryOn ? heatAt(mem, spot.x, spot.y) : 0;
-    const density = Math.exp(-heat * 0.55);              // fish flee remembered water
-    const pBite = Math.min(0.92, 0.78 * spot.rich * density * Math.exp(-heat * 0.75));
-    if (rnd() < pBite) { caught++; score += Math.round(90 * spot.rich * (0.7 + rnd() * 0.7)); }
-    if (memoryOn) mem.push({ x: spot.x, y: spot.y, heat: 1.0 });
-    for (const m of mem) m.heat *= 0.985;                // slow forgetting between casts
+function dusk({ memory, rotate }) {
+  const remembered = {}; // speciesId -> Set of lure colours
+  let score = 0, lure = 0;
+  for (let cast = 0; cast < 10; cast++) {
+    if (rotate) lure = cast % 3;             // fresh colour most casts
+    const target = 0.2 + rnd() * 0.75;       // greed: how deep the bot sinks
+    for (const sp of SPECIES) {
+      if (Math.abs(sp.depth - target) > 0.22) continue;      // not in the band
+      const knows = memory && remembered[sp.id]?.has(lure);
+      const pSnag = knows ? 0.08 : 0.55;                     // remembered = dodges
+      if (rnd() < pSnag) {
+        score += sp.score;
+        (remembered[sp.id] ??= new Set()).add(lure);         // it learns
+      } else if (rnd() < 0.3) {
+        (remembered[sp.id] ??= new Set()).add(lure);         // spooked: also learns
+      }
+    }
   }
-  return { caught, score };
+  return score;
 }
-function run(label, strategy, memoryOn, sessions = 600) {
-  let c = 0, s = 0;
-  for (let i = 0; i < sessions; i++) { seed = 1000 + i * 7919; const r = session(strategy, memoryOn); c += r.caught; s += r.score; }
-  console.log(`${label.padEnd(46)} avg caught ${(c / sessions).toFixed(2)}/12   avg score ${Math.round(s / sessions)}`);
-  return s / sessions;
+
+function run(label, opts) {
+  seed = 1234567; // identical pond luck for every arm
+  let total = 0; const N = 4000;
+  for (let i = 0; i < N; i++) total += dusk(opts);
+  console.log(label.padEnd(46), "mean score", (total / N).toFixed(1));
+  return total / N;
 }
-console.log('THE POND REMEMBERS — ablation, 600 sessions x 12 casts each\n');
-const offRepeat = run('memory OFF, bot repeats best spot', 'repeat', false);
-const onRepeat = run('memory ON,  bot repeats best spot', 'repeat', true);
-const onRotate = run('memory ON,  bot rotates to fresh water', 'rotate', true);
-const onRandom = run('memory ON,  bot casts at random', 'random', true);
-console.log(`\nRemoving the memory rule restores the repeat-spot bot by ${Math.round((offRepeat / onRepeat - 1) * 100)}%.`);
-console.log(`With memory on, rotating beats repeating by ${Math.round((onRotate / onRepeat - 1) * 100)}% and random by ${Math.round((onRotate / onRandom - 1) * 100)}%.`);
-console.log('The deciding rule changes both outcomes and optimal play: it is the game, not decoration.');
+
+const a = run("memory ON,  bot repeats one lure colour", { memory: true, rotate: false });
+const b = run("memory ON,  bot rotates lure colours  ", { memory: true, rotate: true });
+const c = run("memory OFF, bot repeats one lure colour", { memory: false, rotate: false });
+console.log(
+  "\nReading: with memory on, repeating a colour collapses to " + a.toFixed(0) +
+  " vs rotating " + b.toFixed(0) + "; with memory off the same lazy bot scores " +
+  c.toFixed(0) + ". The rule, not the bot, decides the dusk.");
