@@ -52,8 +52,8 @@ python3 -m http.server 8000
 
 | | |
 |---|---|
-| ![Title](screenshots/01-title.jpg) | ![Aiming over fresh water, memory rings burning](screenshots/02-cast.jpg) |
-| ![Pike surging, line tension in the green](screenshots/03-fight.jpg) | ![Dusk rating, full journal](screenshots/04-win.jpg) |
+| ![Title](screenshots/01-title.jpg) | ![Side-view pond: aiming at fresh water beside a THEY REMEMBER ring](screenshots/02-cast.jpg) |
+| ![Pike surging on the line, tension needle in the green](screenshots/03-fight.jpg) | ![Dusk rating, full journal](screenshots/04-win.jpg) |
 
 ## Does the mechanism actually matter? (ablation)
 
@@ -76,7 +76,8 @@ journal, not raw score, is the hard part.
 
 - `game/index.html` — the whole game: seeded fish ecology (depth homes,
   predator-prey steering, memory avoidance), Gaussian memory map, canvas
-  art (dawn pond, lily pads, reeds, dock and angler, five marked species),
+  art (side-view dawn pond cross-section: big foreground angler, depth
+  zones, five large marked species, memory rings with watching eyes),
   synthesised WebAudio. No network, no assets, no audio files.
 - `main.ts` — make.fun entry: copies `game/` + `screenshots/` to the output
   directory and builds `dossier.json` via `vendor/makefun-game.ts`.

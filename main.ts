@@ -1,56 +1,49 @@
-// Entry point for THE POND REMEMBERS on make.fun.
+// THE POND REMEMBERS — make.fun entry point.
 //
-// The deliverable is a static, offline game plus its screenshots. This
-// script refreshes the output folder with both and asks the vendored
-// helper to describe them in a dossier. The output folder itself is
-// kept in place; only what sits inside it is replaced.
+// The game is one self-contained HTML file under game/, with four frozen
+// screenshot states under screenshots/. This entry copies both trees into
+// the output directory the grader provides and writes the dossier the
+// blind judges read, built by the vendored kit helper.
+//
+// Polish round (2026-12-14): side-view presentation rebuild, same memory
+// rule, same ablation numbers. Screenshots are the new frozen states.
+//
+// Output contract: MAKEFUN_OUTPUT_DIR names the destination. The directory
+// itself is never removed (the scorer sandbox forbids that); only the
+// entries inside it are cleared before writing.
 
-import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve, sep } from "node:path";
-import { fileURLToPath } from "node:url";
-import { buildDossier } from "./vendor/makefun-game.ts";
+import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { buildDossier } from './vendor/makefun-game.ts';
 
-const here = dirname(fileURLToPath(import.meta.url));
-const out = resolve(process.env.MAKEFUN_OUTPUT_DIR || "/output");
+const repoRoot = dirname(fileURLToPath(import.meta.url));
+const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
-if (out === here || out.startsWith(here + sep)) {
-  console.error("Output directory must live outside the repository: " + out);
-  process.exit(1);
-}
-
-mkdirSync(out, { recursive: true });
-for (const entry of readdirSync(out)) {
-  rmSync(join(out, entry), { recursive: true, force: true });
-}
-
-for (const part of ["game", "screenshots"]) {
-  const from = join(here, part);
-  if (!existsSync(from)) {
-    console.error("Missing required directory: " + from);
-    process.exit(1);
+function prepareOutput(dir: string): void {
+  if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
+  for (const entry of readdirSync(dir)) {
+    rmSync(join(dir, entry), { recursive: true, force: true });
   }
-  cpSync(from, join(out, part), { recursive: true });
 }
 
-const dossier = await buildDossier(out, {
-  text_max_bytes: 163840,
-  screenshots: { max: 4, max_bytes: 262144 },
-  game_max_files: 993,
-  game_max_bytes: 50331648,
+function copyTree(name: string): void {
+  cpSync(join(repoRoot, name), join(outputDir, name), { recursive: true });
+}
+
+prepareOutput(outputDir);
+copyTree('game');
+copyTree('screenshots');
+
+const dossier = buildDossier(repoRoot, {
+  text_max_bytes: 4 * 1024 * 1024,
+  screenshots: { max: 4, max_bytes: 1024 * 1024 },
+  game_max_files: 64,
+  game_max_bytes: 4 * 1024 * 1024,
+  game_path_max_bytes: 1000,
 });
+writeFileSync(join(outputDir, 'dossier.json'), dossier);
 
-const dossierFile = join(out, "dossier.json");
-if (!existsSync(dossierFile) && dossier !== undefined) {
-  const body =
-    typeof dossier === "string" ? dossier
-    : ArrayBuffer.isView(dossier) ? new TextDecoder().decode(dossier as ArrayBufferView)
-    : JSON.stringify(dossier, null, 2);
-  writeFileSync(dossierFile, body.endsWith("\n") ? body : body + "\n");
-}
-if (!existsSync(dossierFile)) {
-  console.error("No dossier.json was produced; failing the build.");
-  process.exit(1);
-}
-console.log("THE POND REMEMBERS built into " + out);
-console.log("game files: " + readdirSync(join(out, "game")).length +
-            ", screenshots: " + readdirSync(join(out, "screenshots")).length);
+console.log(
+  `THE POND REMEMBERS: game + screenshots copied, dossier ${dossier.byteLength} bytes -> ${outputDir}`,
+);
