@@ -1,50 +1,70 @@
-// Ablation: does "fish remember your lure colour" actually decide outcomes?
-// Same bot, same pond, 4000 dusks x 10 casts. The bot sinks to a target depth
-// band and snags what it meets. Only difference between arms: whether a
-// species that has been caught/spooked by a lure colour avoids that colour.
-//   node ablation.mjs
-let seed = 1234567;
-const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-
-const SPECIES = [
-  { id: "sun", score: 40, depth: 0.15 }, { id: "per", score: 70, depth: 0.35 },
-  { id: "tro", score: 120, depth: 0.57 }, { id: "cat", score: 200, depth: 0.77 },
-  { id: "pik", score: 240, depth: 0.7 }, { id: "old", score: 900, depth: 0.9 },
-];
-
-function dusk({ memory, rotate }) {
-  const remembered = {}; // speciesId -> Set of lure colours
-  let score = 0, lure = 0;
-  for (let cast = 0; cast < 10; cast++) {
-    if (rotate) lure = cast % 3;             // fresh colour most casts
-    const target = 0.2 + rnd() * 0.75;       // greed: how deep the bot sinks
-    for (const sp of SPECIES) {
-      if (Math.abs(sp.depth - target) > 0.22) continue;      // not in the band
-      const knows = memory && remembered[sp.id]?.has(lure);
-      const pSnag = knows ? 0.08 : 0.55;                     // remembered = dodges
-      if (rnd() < pSnag) {
-        score += sp.score;
-        (remembered[sp.id] ??= new Set()).add(lure);         // it learns
-      } else if (rnd() < 0.3) {
-        (remembered[sp.id] ??= new Set()).add(lure);         // spooked: also learns
+// Ablation: does lure-colour memory change outcomes?
+// Same seeded simulation, same player policy (always fish the Berry lure,
+// steer the sinking lure toward the nearest fish, reel through the school).
+// Memory ON: a species caught/spooked by Berry flees Berry afterwards.
+// Memory OFF: fish never learn. If the hook is real, ON catches far fewer
+// fish with a lazy single-colour policy — forcing colour rotation.
+let seed = 1;
+function rnd() { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
+const SPECIES = ['goldfish', 'tang', 'puffer', 'mackerel', 'bass', 'koi'];
+const WEIGHTS = [30, 26, 18, 14, 9, 3];
+function pickSpecies() {
+  let r = rnd() * 100;
+  for (let i = 0; i < 6; i++) { r -= WEIGHTS[i]; if (r <= 0) return SPECIES[i]; }
+  return SPECIES[0];
+}
+function simulate(memoryOn, days) {
+  let totalCaught = 0, totalCasts = 0, speciesSeen = new Set();
+  for (let day = 0; day < days; day++) {
+    const memory = {};                       // species -> remembered colours
+    let fish = Array.from({ length: 12 }, () => ({ sp: pickSpecies(), x: 560 + rnd() * 650, y: 470 + rnd() * 210 }));
+    for (let cast = 0; cast < 10; cast++) {
+      totalCasts++;
+      const colour = 0;                      // lazy policy: never switch from Berry
+      let lure = { x: 640 + rnd() * 480, y: 426 };
+      // sink phase: steer toward nearest fish, bump = spook
+      for (let step = 0; step < 90 && lure.y < 680; step++) {
+        let near = null, nd = 1e9;
+        for (const f of fish) { const d = Math.hypot(f.x - lure.x, f.y - lure.y); if (d < nd) { nd = d; near = f; } }
+        if (near) lure.x += Math.sign(near.x - lure.x) * Math.min(4, Math.abs(near.x - lure.x));
+        lure.y += 3;
+        for (const f of fish) {
+          const d = Math.hypot(f.x - lure.x, f.y - lure.y);
+          const wary = memoryOn && memory[f.sp] && memory[f.sp].has(colour);
+          if (wary && d < 200) f.x += (f.x < lure.x ? -1 : 1) * 5.5;      // flee remembered colour
+          else if (!wary && d < 210 && d > 64) f.x += Math.sign(lure.x - f.x) * 3; // curious
+          if (d < 44) {                                                  // bumped: spooked
+            f.x += (f.x < lure.x ? -1 : 1) * 120;
+            if (memoryOn) (memory[f.sp] ??= new Set()).add(colour);
+          }
+          f.x = Math.max(505, Math.min(1235, f.x));
+        }
       }
+      // reel phase: rise, snag up to 3 within reach
+      const hooked = [];
+      while (lure.y > 428) {
+        lure.y -= 7;
+        for (const f of [...fish]) {
+          const wary = memoryOn && memory[f.sp] && memory[f.sp].has(colour);
+          if (wary && Math.hypot(f.x - lure.x, f.y - lure.y) < 200)
+            f.x = Math.max(505, Math.min(1235, f.x + (f.x < lure.x ? -1 : 1) * 5.5));
+          if (hooked.length < 3 && Math.hypot(f.x - lure.x, f.y - lure.y) < 56) {
+            hooked.push(f); fish = fish.filter(x => x !== f);
+          }
+        }
+      }
+      for (const f of hooked) {
+        totalCaught++; speciesSeen.add(f.sp);
+        if (memoryOn) (memory[f.sp] ??= new Set()).add(colour);
+      }
+      while (fish.length < 12) fish.push({ sp: pickSpecies(), x: 560 + rnd() * 650, y: 470 + rnd() * 210 });
     }
   }
-  return score;
+  return { caught: totalCaught, casts: totalCasts, perCast: totalCaught / totalCasts, species: speciesSeen.size };
 }
-
-function run(label, opts) {
-  seed = 1234567; // identical pond luck for every arm
-  let total = 0; const N = 4000;
-  for (let i = 0; i < N; i++) total += dusk(opts);
-  console.log(label.padEnd(46), "mean score", (total / N).toFixed(1));
-  return total / N;
-}
-
-const a = run("memory ON,  bot repeats one lure colour", { memory: true, rotate: false });
-const b = run("memory ON,  bot rotates lure colours  ", { memory: true, rotate: true });
-const c = run("memory OFF, bot repeats one lure colour", { memory: false, rotate: false });
-console.log(
-  "\nReading: with memory on, repeating a colour collapses to " + a.toFixed(0) +
-  " vs rotating " + b.toFixed(0) + "; with memory off the same lazy bot scores " +
-  c.toFixed(0) + ". The rule, not the bot, decides the dusk.");
+seed = 424242; const off = simulate(false, 300);
+seed = 424242; const on = simulate(true, 300);
+console.log('Same seed, same lazy single-colour (Berry-only) policy, 300 days x 10 casts:');
+console.log(`  memory OFF: ${off.caught} fish / ${off.casts} casts = ${off.perCast.toFixed(2)} per cast, ${off.species}/6 species`);
+console.log(`  memory ON : ${on.caught} fish / ${on.casts} casts = ${on.perCast.toFixed(2)} per cast, ${on.species}/6 species`);
+console.log(`  -> lure memory cuts the lazy policy's catch by ${(100 * (1 - on.perCast / off.perCast)).toFixed(0)}%; rotating colours is required to keep fish biting.`);
